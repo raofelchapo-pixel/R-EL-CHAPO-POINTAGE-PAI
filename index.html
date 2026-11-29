@@ -1,7 +1,175 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pointage & Paie EL CHAPO</title><style>body{font:15px Arial;margin:0;background:#f3f5f9;color:#172b4d}header{background:#172b4d;color:white;padding:22px}main{max-width:1000px;margin:25px auto;padding:0 15px}nav,.card{background:white;padding:15px;margin:12px  0;border-radius:10px}button{padding:10px;border:0;border-radius:7px;background:#2457a6;color:white;cursor:pointer;margin:3px}input,select{padding:9px;margin:4px;border:1px solid #ccd;border-radius:6px}section{display:none}section.on{display:block}table{border-collapse:collapse;width:100%;background:white}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.muted{color:#667085;font-size:13px}</style></head><body><header><h1>EL CHAPO</h1><div>POINTAGE & PAIE</div></header><main><nav><button onclick="tab('home')">Accueil</button><button onclick="tab('emp')">Employés</button><button onclick="tab('point')">Pointage</button><button onclick="tab('adv')">Acomptes</button><button onclick="tab('paie')">Paie mensuelle</button></nav>
-<section id="home" class="on"><div class="card"><h2>Bienvenue</h2><p>Logiciel de gestion du pointage et de la paie — EL CHAPO.</p><p class="muted">Les données restent dans ce navigateur sur cet ordinateur. Faites régulièrement une sauvegarde.</p><button onclick="backup()">Sauvegarder les données</button><input type="file" accept=".json" onchange="restore(event)"></div></section>
-<section id="emp"><div class="card"><h2>Employés</h2><input id="nom" placeholder="Nom et prénom"><input id="poste" placeholder="Poste"><select id="mode"><option>Horaire</option><option>Mensuel</option></select><input id="taux" type="number" placeholder="Taux / salaire DA"><button onclick="addEmp()">Ajouter</button></div><div class="card"><table><thead><tr><th>Nom</th><th>Poste</th><th>Mode</th><th>Taux/salaire</th></tr></thead><tbody id="elist"></tbody></table></div></section>
-<section id="point"><div class="card"><h2>Pointage quotidien</h2><select id="pe"></select><input id="pd" type="date"><label>Entrée</label><input id="de" type="time" value="08:00"><label>Sortie</label><input id="ds" type="time" value="16:00"><button onclick="addPoint()">Enregistrer</button></div><div class="card"><table><thead><tr><th>Date</th><th>Employé</th><th>Entrée</th><th>Sortie</th><th>Heures</th></tr></thead><tbody id="plist"></tbody></table></div></section>
-<section id="adv"><div class="card"><h2>Acomptes</h2><select id="ae"></select><input id="ad" type="date"><input id="am" type="number" placeholder="Montant DA"><button onclick="addAdv()">Ajouter acompte</button></div><div class="card"><table><thead><tr><th>Date</th><th>Employé</th><th>Montant</th></tr></thead><tbody id="alist"></tbody></table></div></section>
-<section id="paie"><div class="card"><h2>Paie mensuelle</h2><input id="mois" type="month"><button onclick="calc()">Calculer</button><button onclick="print()">Imprimer</button></div><div class="card"><table><thead><tr><th>Employé</th><th>Heures</th><th>Brut</th><th>Acomptes</th><th>Net à payer</th></tr></thead><tbody id="paylist"></tbody></table></div></section></main>
-<script>let d=JSON.parse(localStorage.getItem('elchapo_v1')||'{"e":[],"p":[],"a":[]}');const $=x=>document.getElementById(x),today=new Date().toISOString().slice(0,10);$('pd').value=today;$('ad').value=today;$('mois').value=today.slice(0,7);function save(){localStorage.setItem('elchapo_v1',JSON.stringify(d));render()}function tab(id){document.querySelectorAll('main section').forEach(x=>x.classList.remove('on'));$(id).classList.add('on')}function addEmp(){if(!$('nom').value.trim()||$('taux').value==='')return alert('Entrez le nom et le taux/salaire');d.e.push({id:Date.now(),n:$('nom').value.trim(),j:$('poste').value,m:$('mode').value,r:+$('taux').value});$('nom').value='';$('poste').value='';$('taux').value='';save()}function addPoint(){if(!$('pe').value)return alert('Ajoutez un employé');let x={id:Date.now(),e:+$('pe').value,date:$('pd').value,start:$('de').value,end:$('ds').value};let i=d.p.findIndex(y=>y.e===x.e&&y.date===x.date);if(i>=0)d.p[i]=x;else d.p.push(x);save()}function addAdv(){if(!$('ae').value||+$('am').value<=0)return alert('Vérifiez les champs');d.a.push({id:Date.now(),e:+$('ae').value,date:$('ad').value,m:+$('am').value});$('am').value='';save()}function hrs(x){let [h,m]=x.start.split(':').map(Number),[a,b]=x.end.split(':').map(Number),v=a*60+b-h*60-m;if(v<0)v+=1440;return v/60}function cash(n){return n.toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA'}function calc(){let mo=$('mois').value;$('paylist').innerHTML=d.e.map(e=>{let p=d.p.filter(x=>x.e===e.id&&x.date.startsWith(mo)),h=p.reduce((s,x)=>s+hrs(x),0),a=d.a.filter(x=>x.e===e.id&&x.date.startsWith(mo)).reduce((s,x)=>s+x.m,0),g=e.m==='Horaire'?h*e.r:e.r;return `<tr><td>${e.n}</td><td>${h.toFixed(2)}</td><td>${cash(g)}</td><td>${cash(a)}</td><td>${cash(g-a)}</td></tr>`}).join('')}function render(){let opts=d.e.map(e=>`<option value="${e.id}">${e.n}</option>`).join('');$('pe').innerHTML=opts;$('ae').innerHTML=opts;$('elist').innerHTML=d.e.map(e=>`<tr><td>${e.n}</td><td>${e.j}</td><td>${e.m}</td><td>${cash(e.r)}${e.m==='Horaire'?'/h':''}</td></tr>`).join('');$('plist').innerHTML=d.p.map(x=>`<tr><td>${x.date}</td><td>${d.e.find(e=>e.id===x.e)?.n||''}</td><td>${x.start}</td><td>${x.end}</td><td>${hrs(x).toFixed(2)}</td></tr>`).join('');$('alist').innerHTML=d.a.map(x=>`<tr><td>${x.date}</td><td>${d.e.find(e=>e.id===x.e)?.n||''}</td><td>${cash(x.m)}</td></tr>`).join('');calc()}function backup(){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.href=u;a.download='EL_CHAPO_sauvegarde.json';a.click();URL.revokeObjectURL(u)}function restore(ev){let f=ev.target.files[0],r=new FileReader();r.onload=()=>{try{d=JSON.parse(r.result);save()}catch(e){alert('Fichier invalide')}};r.readAsText(f)}render();</script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>R EL CHAPO — Pointage & Paie</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#101010;--panel:#1b1b1b;--panel2:#222;--gold:#d6b35a;--gold2:#f0d98c;--txt:#f4f0e5;--muted:#b7b0a0;--line:#39342a;--red:#d86b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px Arial,sans-serif}
+header{padding:22px 18px;background:linear-gradient(120deg,#080808,#292318);border-bottom:1px solid var(--gold)}
+header h1{margin:0;color:var(--gold2);letter-spacing:3px;font-size:27px}header div{margin-top:6px;color:#eee;letter-spacing:2px}
+main{max-width:1150px;margin:22px auto;padding:0 14px}
+nav{display:flex;flex-wrap:wrap;gap:7px;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:12px}
+button{border:1px solid #8e7438;border-radius:7px;padding:10px 13px;background:#302817;color:var(--gold2);cursor:pointer;font-weight:600}
+button:hover{background:#493b20}button.primary{background:var(--gold);color:#17130a;border-color:var(--gold)}
+button.danger{background:#3a1e1e;border-color:#824343;color:#ffdada}
+input,select{padding:10px;margin:4px 4px 4px 0;border:1px solid #514832;border-radius:7px;background:#111;color:var(--txt);max-width:100%}
+label{color:var(--muted);font-size:13px;margin:0 5px}
+section{display:none}section.on{display:block}.card{background:var(--panel);padding:16px;margin:13px 0;border:1px solid var(--line);border-radius:12px}
+h2{color:var(--gold2);margin:0 0 13px;font-size:20px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:650px}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--gold2);font-weight:600}
+.stat{color:var(--gold2);font-weight:bold}.hint{padding:10px;border-left:3px solid var(--gold);background:#211d14;color:#e6d7ad;border-radius:5px;margin:10px 0}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.field{display:inline-flex;flex-direction:column;margin:4px 8px 4px 0}.field label{margin-bottom:3px}
+footer{color:#847d6d;text-align:center;padding:20px;font-size:12px}
+@media(max-width:600px){header h1{font-size:22px}nav button{flex:1 1 42%}.card{padding:12px}}
+@media print{body{background:white;color:black}header,nav,.no-print,#home,#emp,#point,#adv{display:none!important}#paie{display:block!important}.card{background:white;border:0;color:black}th,td{color:black;border-color:#aaa}}
+</style>
+</head>
+<body>
+<header><h1>R EL CHAPO</h1><div>POINTAGE & PAIE</div></header>
+<main>
+<nav class="no-print">
+<button onclick="tab('home')">Accueil</button><button onclick="tab('emp')">Employés</button>
+<button onclick="tab('point')">Pointage</button><button onclick="tab('adv')">Acomptes</button>
+<button onclick="tab('paie')">Paie mensuelle</button>
+</nav>
+
+<section id="home" class="on"><div class="card">
+<h2>Bienvenue</h2><p>Logiciel de gestion du pointage et de la paie — R EL CHAPO.</p>
+<p class="muted">Les données sont enregistrées sur cet ordinateur dans ce navigateur. Faites régulièrement une sauvegarde JSON.</p>
+<div class="actions"><button class="primary" onclick="backup()">Sauvegarder les données</button>
+<label class="no-print">Restaurer une sauvegarde <input type="file" accept=".json,application/json" onchange="restore(event)"></label></div>
+<div class="hint">Jour de repos travaillé : les heures de cette journée sont payées double, au tarif fixe de 187,50 DA × 2. Un jour de repos non travaillé n'entraîne aucune retenue.</div>
+<p id="offlineStatus" class="muted">Vérification du mode hors connexion…</p>
+</div></section>
+
+<section id="emp"><div class="card">
+<h2>Ajouter un employé</h2>
+<div class="field"><label>Nom et prénom</label><input id="nom" placeholder="Nom et prénom"></div>
+<div class="field"><label>Poste</label><input id="poste" placeholder="Poste"></div>
+<div class="field"><label>Mode de paie</label><select id="mode"><option>Horaire</option><option>Mensuel</option></select></div>
+<div class="field"><label>Taux horaire / salaire mensuel (DA)</label><input id="taux" type="number" min="0" step="0.01" placeholder="Montant DA"></div>
+<div class="field"><label>Jour de repos hebdomadaire</label><select id="repos"><option value="1">Lundi</option><option value="2">Mardi</option><option value="3">Mercredi</option><option value="4">Jeudi</option><option value="5">Vendredi</option><option value="6">Samedi</option><option value="0">Dimanche</option></select></div>
+<button class="primary" onclick="addEmp()">Ajouter l'employé</button>
+</div><div class="card"><h2>Liste des employés</h2><div class="table-wrap"><table><thead><tr><th>Nom</th><th>Poste</th><th>Mode</th><th>Taux / salaire</th><th>Jour de repos</th></tr></thead><tbody id="elist"></tbody></table></div></div></section>
+
+<section id="point"><div class="card">
+<h2>Pointage quotidien</h2>
+<div class="field"><label>Employé</label><select id="pe"></select></div>
+<div class="field"><label>Date</label><input id="pd" type="date"></div>
+<div class="field"><label>Entrée</label><input id="de" type="time" value="08:00"></div>
+<div class="field"><label>Sortie</label><input id="ds" type="time" value="16:00"></div>
+<button class="primary" onclick="addPoint()">Enregistrer le pointage</button>
+<p class="muted">Un seul pointage par employé et par date. Si vous enregistrez à nouveau la même date, il sera remplacé.</p>
+</div><div class="card"><h2>Historique du pointage</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Employé</th><th>Entrée</th><th>Sortie</th><th>Heures réelles</th><th>Type</th></tr></thead><tbody id="plist"></tbody></table></div></div></section>
+
+<section id="adv"><div class="card">
+<h2>Enregistrer un acompte</h2>
+<div class="field"><label>Employé</label><select id="ae"></select></div>
+<div class="field"><label>Date</label><input id="ad" type="date"></div>
+<div class="field"><label>Montant (DA)</label><input id="am" type="number" min="0" step="0.01" placeholder="Montant DA"></div>
+<button class="primary" onclick="addAdv()">Ajouter acompte</button>
+</div><div class="card"><h2>Historique des acomptes</h2><div class="table-wrap"><table><thead><tr><th>Date</th><th>Employé</th><th>Montant</th></tr></thead><tbody id="alist"></tbody></table></div></div></section>
+
+<section id="paie"><div class="card">
+<h2>Paie mensuelle</h2><label>Mois concerné</label><input id="mois" type="month"><button class="primary no-print" onclick="calc()">Calculer</button><button class="no-print" onclick="window.print()">Imprimer</button>
+<p class="muted">Le total des heures affiche les heures réellement travaillées. Les heures du jour de repos sont payées séparément au double.</p>
+</div><div class="card"><div class="table-wrap"><table><thead><tr><th>Employé</th><th>Heures réelles</th><th>Heures repos ×2</th><th>Salaire de base</th><th>Prime repos</th><th>Brut</th><th>Acomptes</th><th>Net à payer</th></tr></thead><tbody id="paylist"></tbody></table></div></div></section>
+</main><footer>R EL CHAPO — Pointage & Paie</footer>
+
+<script>
+'use strict';
+const STORAGE_KEY='elchapo_v1';
+let d;
+try{d=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{"e":[],"p":[],"a":[]}');}catch(err){d={e:[],p:[],a:[]};}
+if(!d||!Array.isArray(d.e)||!Array.isArray(d.p)||!Array.isArray(d.a))d={e:[],p:[],a:[]};
+d.e.forEach(e=>{if(e.repos===undefined)e.repos='0';});
+const $=id=>document.getElementById(id);
+const today=new Date();
+const localDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+$('pd').value=localDate;$('ad').value=localDate;$('mois').value=localDate.slice(0,7);
+const days=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const REST_RATE=187.5;
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(d));render();}
+function tab(id){document.querySelectorAll('main section').forEach(s=>s.classList.remove('on'));$(id).classList.add('on');if(id==='paie')calc();}
+function addEmp(){
+ const n=$('nom').value.trim(),r=$('taux').value;
+ if(!n||r===''||Number(r)<0)return alert('Entrez le nom et un taux/salaire valide.');
+ d.e.push({id:Date.now(),n,j:$('poste').value.trim(),m:$('mode').value,r:Number(r),repos:String($('repos').value)});
+ $('nom').value='';$('poste').value='';$('taux').value='';save();
+}
+function addPoint(){
+ if(!$('pe').value)return alert('Ajoutez d’abord un employé.');
+ if(!$('pd').value||!$('de').value||!$('ds').value)return alert('Complétez la date et les heures.');
+ const x={id:Date.now(),e:Number($('pe').value),date:$('pd').value,start:$('de').value,end:$('ds').value};
+ const i=d.p.findIndex(y=>Number(y.e)===x.e&&y.date===x.date);
+ if(i>=0)d.p[i]=x;else d.p.push(x);save();
+}
+function addAdv(){
+ if(!$('ae').value||!$('ad').value||Number($('am').value)<=0)return alert('Vérifiez les champs de l’acompte.');
+ d.a.push({id:Date.now(),e:Number($('ae').value),date:$('ad').value,m:Number($('am').value)});
+ $('am').value='';save();
+}
+function hrs(x){
+ if(!x.start||!x.end)return 0;
+ const [h,m]=x.start.split(':').map(Number),[a,b]=x.end.split(':').map(Number);
+ let v=a*60+b-h*60-m;if(v<0)v+=1440;return v/60;
+}
+function isRestDay(employee,dateStr){
+ const parts=dateStr.split('-').map(Number);
+ const weekday=new Date(parts[0],parts[1]-1,parts[2]).getDay();
+ return String(weekday)===String(employee.repos??'0');
+}
+function cash(n){return Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function calc(){
+ const mo=$('mois').value;if(!mo)return;
+ $('paylist').innerHTML=d.e.map(e=>{
+  const p=d.p.filter(x=>Number(x.e)===Number(e.id)&&x.date&&x.date.startsWith(mo));
+  let normalHours=0,restHours=0;
+  p.forEach(x=>{const h=hrs(x);if(isRestDay(e,x.date))restHours+=h;else normalHours+=h;});
+  const realHours=normalHours+restHours;
+  const base=e.m==='Horaire'?normalHours*Number(e.r||0):Number(e.r||0);
+  const restBonus=restHours*2*REST_RATE;
+  const gross=base+restBonus;
+  const advances=d.a.filter(x=>Number(x.e)===Number(e.id)&&x.date&&x.date.startsWith(mo)).reduce((s,x)=>s+Number(x.m||0),0);
+  const net=gross-advances;
+  return `<tr><td>${esc(e.n)}</td><td>${realHours.toFixed(2)}</td><td>${(restHours*2).toFixed(2)}</td><td>${cash(base)}</td><td>${cash(restBonus)}</td><td>${cash(gross)}</td><td>${cash(advances)}</td><td><strong>${cash(net)}</strong></td></tr>`;
+ }).join('');
+}
+function render(){
+ const opts=d.e.map(e=>`<option value="${e.id}">${esc(e.n)}</option>`).join('');
+ $('pe').innerHTML=opts;$('ae').innerHTML=opts;
+ $('elist').innerHTML=d.e.map(e=>`<tr><td>${esc(e.n)}</td><td>${esc(e.j)}</td><td>${esc(e.m)}</td><td>${cash(e.r)}${e.m==='Horaire'?'/h':''}</td><td>${days[Number(e.repos??0)]}</td></tr>`).join('');
+ $('plist').innerHTML=d.p.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{
+  const e=d.e.find(v=>Number(v.id)===Number(x.e));const rest=e&&isRestDay(e,x.date);
+  return `<tr><td>${esc(x.date)}</td><td>${esc(e?.n||'Employé supprimé')}</td><td>${esc(x.start)}</td><td>${esc(x.end)}</td><td>${hrs(x).toFixed(2)}</td><td>${rest?'Repos travaillé ×2':'Jour normal'}</td></tr>`;
+ }).join('');
+ $('alist').innerHTML=d.a.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(d.e.find(e=>Number(e.id)===Number(x.e))?.n||'')}</td><td>${cash(x.m)}</td></tr>`).join('');
+ calc();
+}
+function backup(){
+ const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='EL_CHAPO_sauvegarde.json';a.click();URL.revokeObjectURL(url);
+}
+function restore(ev){
+ const f=ev.target.files&&ev.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{try{
+  const x=JSON.parse(r.result);
+  if(!x||!Array.isArray(x.e)||!Array.isArray(x.p)||!Array.isArray(x.a))throw new Error('format');
+  d=x;d.e.forEach(e=>{if(e.repos===undefined)e.repos='0';});save();alert('Sauvegarde restaurée avec succès.');
+ }catch(err){alert('Fichier de sauvegarde invalide.');}};
+ r.readAsText(f);ev.target.value='';
+}
+render();
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').then(()=>{$('offlineStatus').textContent='Application prête pour le mode hors connexion après le premier chargement.';}).catch(()=>$('offlineStatus').textContent='Mode hors connexion non activé sur cette version.'));
+}else{$('offlineStatus').textContent='Ce navigateur ne prend pas en charge le mode hors connexion.';}
+</script>
+</body></html>
